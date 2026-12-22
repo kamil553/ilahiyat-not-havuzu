@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4ef" />
+    <meta name="description" content="İlahiyat dersleri için öğrenci notları ve el yazması arşivi." />
+    <title>İlimlik — İlahiyat Ders Havuzu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" data-action="home" aria-label="İlimlik ana sayfa">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M5 8.4c4.2-.9 7.9-.3 11 2.1v15c-3.1-2.4-6.8-3-11-2.1v-15Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M27 8.4c-4.2-.9-7.9-.3-11 2.1v15c3.1-2.4 6.8-3 11-2.1v-15Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 13.2c1.7-.2 3.1.1 4.5.8M9 17c1.7-.2 3.1.1 4.5.8M23 13.2c-1.7-.2-3.1.1-4.5.8M23 17c-1.7-.2-3.1.1-4.5.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+          <span class="brand-copy"><strong>ilimlik</strong><small>İLAHİYAT DERS HAVUZU</small></span>
+        </a>
+
+        <div class="sidebar-scroll">
+          <div class="nav-section-label">ÇALIŞMA ALANI</div>
+          <nav class="primary-nav" aria-label="Ana menü">
+            <button class="nav-item active" data-action="home"><span class="nav-icon">⌂</span><span>Genel görünüm</span></button>
+            <button class="nav-item" data-action="all-courses"><span class="nav-icon">▤</span><span>Tüm dersler</span></button>
+          </nav>
+
+          <div class="year-heading"><span class="nav-section-label">SINIFLAR</span><button class="tiny-add" data-action="add-course" title="Ders ekle" aria-label="Ders ekle">+</button></div>
+          <nav class="year-nav" aria-label="Sınıflar">
+            <button class="year-item" data-year="1"><span class="year-dot">01</span><span>1. sınıf</span><span class="year-chevron">›</span></button>
+            <button class="year-item" data-year="2"><span class="year-dot">02</span><span>2. sınıf</span><span class="year-chevron">›</span></button>
+            <button class="year-item" data-year="3"><span class="year-dot">03</span><span>3. sınıf</span><span class="year-chevron">›</span></button>
+            <button class="year-item" data-year="4"><span class="year-dot">04</span><span>4. sınıf</span><span class="year-chevron">›</span></button>
+          </nav>
+        </div>
+
+        <div class="sidebar-bottom">
+          <div class="community-card"><span class="community-spark">✳</span><div><strong>Birlikte öğreniyoruz</strong><p>Bir not paylaş, birine yol aç.</p></div></div>
+          <button class="profile-button" id="profileButton" data-action="profile">
+            <span class="avatar" id="sidebarAvatar">Ö</span><span class="profile-copy"><strong id="sidebarName">Öğrenci</strong><small id="sidebarStatus">Yerel demo</small></span><span class="profile-more">···</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="mobile-menu" data-action="toggle-menu" aria-label="Menüyü aç">☰</button>
+          <div class="breadcrumbs"><span>İlahiyat</span><span class="crumb-divider">/</span><strong id="breadcrumbCurrent">Genel görünüm</strong></div>
+          <div class="topbar-actions">
+            <label class="global-search"><span aria-hidden="true">⌕</span><input id="globalSearch" type="search" placeholder="Ders veya not ara..." autocomplete="off" /><kbd>⌘ K</kbd></label>
+            <button class="icon-button" data-action="help" aria-label="Bilgi">?</button>
+          </div>
+        </header>
+
+        <div class="content-wrap">
+          <div id="modeNotice" class="mode-notice"><span class="notice-icon">i</span><span id="modeNoticeText">Bu demo dosyaları yalnızca bu tarayıcıda saklar. Başkalarıyla paylaşım için Supabase bağlantısı gerekir.</span><button id="dismissNotice" aria-label="Bilgilendirmeyi kapat">×</button></div>
+
+          <section class="view" id="homeView">
+            <div class="welcome-row">
+              <div><div class="eyebrow">BİLGİ PAYLAŞTIKÇA ÇOĞALIR</div><h1>Selam, <span id="welcomeName">öğrenci</span> <span class="wave">✦</span></h1><p class="subheading">Bugün hangi derse göz atalım?</p></div>
+              <button class="button button-dark" data-action="upload"><span class="button-plus">+</span> Not paylaş</button>
+            </div>
+
+            <section class="hero-card" aria-label="Hoş geldin">
+              <div class="hero-text"><div class="hero-tag"><span></span> BİLGİ BİRLİKTE GÜZEL</div><h2>Bir not, bir<br /><em>başlangıçtır.</em></h2><p>Ders notlarını ve el yazmalarını arkadaşlarınla paylaş. İlim yolculuğunda birbirine destek ol.</p><button class="button button-light" data-action="all-courses">Dersleri keşfet <span>↗</span></button></div>
+              <div class="hero-art" aria-hidden="true"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-star star-one">✳</div><div class="art-star star-two">✦</div><div class="book-illustration"><div class="book-left"></div><div class="book-right"></div><div class="book-line l1"></div><div class="book-line l2"></div><div class="book-line l3"></div><div class="book-line l4"></div><div class="book-spine"></div></div><span class="art-caption">İLİM • İRFAN • PAYLAŞIM</span></div>
+            </section>
+
+            <section class="stats-grid" aria-label="Havuz özeti">
+              <article class="stat-card"><div class="stat-top"><span class="stat-icon green">▤</span><span class="stat-label">TOPLAM NOT</span></div><div class="stat-number" id="statMaterials">0</div><div class="stat-foot"><span class="stat-trend">↗</span> Havuzdaki notlar</div></article>
+              <article class="stat-card"><div class="stat-top"><span class="stat-icon lilac">◈</span><span class="stat-label">DERS SAYISI</span></div><div class="stat-number" id="statCourses">0</div><div class="stat-foot">4 sınıfa yayılmış</div></article>
+              <article class="stat-card"><div class="stat-top"><span class="stat-icon amber">♧</span><span class="stat-label">KATKI SAĞLAYAN</span></div><div class="stat-number" id="statContributors">0</div><div class="stat-foot">Bilgisini paylaşan</div></article>
+            </section>
+
+            <section class="section-block">
+              <div class="section-heading"><div><div class="eyebrow">PROGRAMIN</div><h2>Derslerine göz at</h2></div><button class="text-link" data-action="all-courses">Tüm dersler <span>→</span></button></div>
+              <div class="course-grid" id="homeCourses"></div>
+            </section>
+
+            <section class="section-block recent-section">
+              <div class="section-heading"><div><div class="eyebrow">SON EKLENENLER</div><h2>Yeni paylaşılan notlar</h2></div><button class="text-link" data-action="all-courses">Havuzu aç <span>→</span></button></div>
+              <div id="recentMaterials" class="recent-list"></div>
+            </section>
+          </section>
+
+          <section class="view hidden" id="coursesView">
+            <div class="page-heading-row"><div><div class="eyebrow" id="coursesEyebrow">DERS KATALOĞU</div><h1 id="coursesHeading">Tüm dersler</h1><p class="subheading">Dersini seç, paylaşılan notlara ulaş.</p></div><button class="button button-dark" data-action="add-course"><span class="button-plus">+</span> Ders ekle</button></div>
+            <div class="filter-row"><div class="year-filters" id="yearFilters"><button class="filter-pill active" data-year-filter="all">Tümü</button><button class="filter-pill" data-year-filter="1">1. sınıf</button><button class="filter-pill" data-year-filter="2">2. sınıf</button><button class="filter-pill" data-year-filter="3">3. sınıf</button><button class="filter-pill" data-year-filter="4">4. sınıf</button></div><span class="result-count" id="courseCount"></span></div>
+            <div class="course-grid course-grid-large" id="allCourses"></div>
+          </section>
+
+          <section class="view hidden" id="courseDetailView">
+            <button class="back-link" data-action="back-courses">← Derslere dön</button>
+            <div class="course-detail-head"><div><div class="eyebrow" id="detailYear">1. SINIF · GÜZ DÖNEMİ</div><h1 id="detailTitle">Ders adı</h1><p class="subheading" id="detailMeta">Ders notları</p></div><button class="button button-dark" data-action="upload"><span class="button-plus">+</span> Not ekle</button></div>
+            <div class="detail-tabs"><button class="detail-tab active" data-type-filter="all">Tüm notlar <span id="detailAllCount">0</span></button><button class="detail-tab" data-type-filter="note">Orijinal yüklemeler</button><button class="detail-tab" data-type-filter="combined">PDF çıktıları</button></div>
+            <div class="materials-toolbar"><div><strong id="materialSelectionLabel">Ders notları</strong><span id="materialSelectionCount">0 not</span></div><button class="button button-outline" id="mergeButton" disabled><span>▣</span> PDF’ye çevir / birleştir <span class="selection-badge" id="selectedCount">0</span></button></div>
+            <div id="materialList" class="material-list"></div>
+          </section>
+        </div>
+        <footer class="footer"><span>İlimlik · İlahiyat öğrencilerinin ortak çalışma alanı</span><button data-action="help">Nasıl çalışır?</button></footer>
+      </main>
+    </div>
+
+    <dialog class="app-dialog" id="uploadDialog">
+      <form id="uploadForm" method="dialog">
+        <div class="dialog-head"><div><div class="eyebrow">DERS HAVUZUNA EKLE</div><h2>Not paylaş</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
+        <p class="dialog-intro">El yazısı fotoğrafı, PDF veya Word (.docx) notu yükleyebilirsin. Yüklediğin orijinal dosya ayrıca korunur.</p>
+        <label class="field-label">Ders<select id="uploadCourse" required></select></label>
+        <label class="field-label">Not başlığı<input id="uploadTitle" maxlength="120" placeholder="Örn. 3. hafta ders notu" required /></label>
+        <label class="field-label">Kısa açıklama <span class="optional">İsteğe bağlı</span><textarea id="uploadDescription" rows="2" maxlength="400" placeholder="İçeriğe dair kısa bir bilgi..."></textarea></label>
+        <label class="field-label">Not dosyan<input id="uploadFile" class="file-input" type="file" required accept=".pdf,.docx,.png,.jpg,.jpeg" /></label>
+        <div class="dropzone" id="dropzone"><span class="drop-icon">↥</span><strong>Dosyayı buraya bırak</strong><span>PDF · Word (.docx) · el yazısı fotoğrafı (JPG/PNG)</span><small id="fileSelection">Henüz dosya seçilmedi</small></div>
+        <label class="consent-line"><input id="uploadConsent" type="checkbox" required /><span>Bu notu paylaşma hakkım/iznim olduğunu onaylıyorum.</span></label>
+        <div class="dialog-actions"><button type="button" class="button button-quiet" data-action="close-dialog">Vazgeç</button><button type="submit" class="button button-dark" id="submitUpload">Notu ekle <span>→</span></button></div>
+        <p class="form-error" id="uploadError" role="alert"></p>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog small-dialog" id="courseDialog">
+      <form id="courseForm" method="dialog">
+        <div class="dialog-head"><div><div class="eyebrow">DERS KATALOĞU</div><h2>Ders ekle</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
+        <p class="dialog-intro">Demo modunda ders bu tarayıcıya eklenir. Paylaşılan havuz için ders kataloğu yönetici tarafından buluta eklenir.</p>
+        <label class="field-label">Ders adı<input id="newCourseTitle" maxlength="100" required placeholder="Örn. Hadis Usulü" /></label>
+        <div class="form-two"><label class="field-label">Sınıf<select id="newCourseYear"><option value="1">1. sınıf</option><option value="2">2. sınıf</option><option value="3">3. sınıf</option><option value="4">4. sınıf</option></select></label><label class="field-label">Dönem<select id="newCourseSemester"><option value="Güz">Güz</option><option value="Bahar">Bahar</option></select></label></div>
+        <label class="field-label">Öğretim türü<select id="newCourseTeachingType"><option value="Normal Öğretim">Normal Öğretim</option><option value="İkinci Öğretim">İkinci Öğretim</option></select></label>
+        <div class="dialog-actions"><button type="button" class="button button-quiet" data-action="close-dialog">Vazgeç</button><button type="submit" class="button button-dark">Dersi ekle →</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog small-dialog" id="authDialog">
+      <form id="authForm" method="dialog">
+        <div class="dialog-head"><div><div class="eyebrow" id="authEyebrow">HESAP</div><h2 id="authTitle">Giriş yap</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
+        <p class="dialog-intro" id="authIntro">Bulut havuzuna erişmek için hesabınla giriş yap.</p>
+        <div id="signupNameRow" class="hidden"><label class="field-label">Adın<input id="authName" maxlength="80" placeholder="Ad soyad veya görünen ad" /></label></div>
+        <label class="field-label">E-posta<input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@universite.edu.tr" /></label>
+        <label class="field-label">Şifre<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="En az 8 karakter" /></label>
+        <div class="dialog-actions"><button type="button" class="button button-quiet" id="authModeToggle">Hesap oluştur</button><button type="submit" class="button button-dark" id="authSubmit">Giriş yap →</button></div>
+        <p class="form-error" id="authError" role="alert"></p>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog preview-dialog" id="previewDialog">
+      <div class="preview-head"><div><div class="eyebrow" id="previewType">DERS NOTU</div><h2 id="previewTitle">Dosya</h2><p id="previewByline"></p></div><div class="preview-actions"><a class="button button-outline" id="downloadOriginal" download>İndir ↓</a><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div></div>
+      <div class="preview-stage" id="previewStage"></div>
+    </dialog>
+
+    <dialog class="app-dialog small-dialog" id="infoDialog">
+      <div class="dialog-head"><div><div class="eyebrow">İLİMLİK</div><h2 id="infoTitle">Nasıl çalışır?</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
+      <div class="info-copy" id="infoCopy"></div><div class="dialog-actions"><button class="button button-dark" data-action="close-dialog">Anladım</button></div>
+    </dialog>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  </body>
+</html>
