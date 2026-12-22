@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f5f4ef" />
     <meta name="description" content="İlahiyat dersleri için öğrenci notları ve el yazması arşivi." />
     <title>İlimlik — İlahiyat Ders Havuzu</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+    <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+    <link href="[https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap](https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap)" rel="stylesheet" />
     <script>try{if(localStorage.getItem("ilimlik-theme-v1")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
     <link rel="stylesheet" href="styles.css" />
     <script src="config.js"></script>
@@ -99,7 +99,7 @@
             <button class="back-link" data-action="back-courses">← Derslere dön</button>
             <div class="course-detail-head"><div><div class="eyebrow" id="detailYear">1. SINIF · GÜZ DÖNEMİ</div><h1 id="detailTitle">Ders adı</h1><p class="subheading" id="detailMeta">Ders notları</p></div><button class="button button-dark" data-action="upload"><span class="button-plus">+</span> Not ekle</button></div>
             <div class="detail-tabs"><button class="detail-tab active" data-type-filter="all">Tüm notlar <span id="detailAllCount">0</span></button><button class="detail-tab" data-type-filter="note">Orijinal yüklemeler</button><button class="detail-tab" data-type-filter="combined">PDF çıktıları</button></div>
-            <div class="materials-toolbar"><div><strong id="materialSelectionLabel">Ders notları</strong><span id="materialSelectionCount">0 not</span></div><div class="toolbar-actions-group"><button class="button button-outline" id="ocrButton" disabled title="Tek bir el yazısı fotoğrafı seç"><span>✎</span> El yazısını metne çevir</button><button class="button button-outline" id="mergeButton" disabled><span>▣</span> PDF’ye çevir / birleştir <span class="selection-badge" id="selectedCount">0</span></button></div></div>
+            <div class="materials-toolbar"><div><strong id="materialSelectionLabel">Ders notları</strong><span id="materialSelectionCount">0 not</span></div><div class="toolbar-actions-group"><button class="button button-outline" id="ocrButton" title="Seçili fotoğraf(lar)ı veya cihazdan fotoğraf ekleyip metne çevir"><span>✎</span> El yazısını metne çevir</button><button class="button button-outline" id="mergeButton" disabled><span>▣</span> PDF’ye çevir / birleştir <span class="selection-badge" id="selectedCount">0</span></button></div></div>
             <div id="materialList" class="material-list"></div>
           </section>
 
@@ -148,13 +148,126 @@
       </form>
     </dialog>
 
-    <dialog class="app-dialog" id="ocrDialog">
-      <div class="dialog-head"><div><div class="eyebrow">EL YAZISINDAN METİN</div><h2>Metni kontrol et</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
-      <p class="dialog-intro">Otomatik okuma kusursuz değildir. Aşağıdaki metni düzeltip PDF olarak kaydedebilirsin. Orijinal fotoğraf ayrıca korunur.</p>
-      <div id="ocrProgress" class="mode-notice"><span class="notice-icon">i</span><span id="ocrProgressText">Metin okunuyor…</span></div>
-      <textarea id="ocrText" class="ocr-text" dir="auto" rows="14" placeholder="Okunan metin burada görünecek; buradan düzeltebilirsin…"></textarea>
-      <div class="dialog-actions"><button type="button" class="button button-quiet" data-action="close-dialog">Vazgeç</button><button type="button" class="button button-dark" id="ocrSave" disabled>PDF olarak kaydet <span>→</span></button></div>
+    <dialog class="app-dialog ocr-dialog" id="ocrDialog">
+      <div class="ocr-header">
+        <div>
+          <div class="ocr-title-line">
+            <span class="eyebrow">EL YAZISINDAN METİN STÜDYOSU</span>
+            <span class="ocr-engine-badge" id="ocrEngineBadge">Yapay zekâ OCR</span>
+          </div>
+          <h2>El yazısını metne çevir</h2>
+        </div>
+        <button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button>
+      </div>
+
+      <div class="ocr-controls">
+        <div class="ocr-select-group">
+          <label class="ocr-compact-field">
+            <span>Dil / yazı</span>
+            <select id="ocrLanguage">
+              <option value="auto">Otomatik (TR + AR)</option>
+              <option value="tr-ar">Türkçe + Arapça</option>
+              <option value="tr">Sadece Türkçe</option>
+              <option value="ar">Sadece Arapça</option>
+            </select>
+          </label>
+          <label class="ocr-compact-field">
+            <span>Çıktı biçimi</span>
+            <select id="ocrMode">
+              <option value="clean">Temiz ders notu</option>
+              <option value="exact">Birebir döküm</option>
+              <option value="study">Başlıklı çalışma notu</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="ocr-action-group">
+          <input id="ocrAddFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden" />
+          <button type="button" class="button button-outline" id="ocrAddFileBtn">+ Fotoğraf ekle</button>
+          <button type="button" class="button button-outline" id="ocrRunOneBtn" disabled>Bu sayfayı oku</button>
+          <button type="button" class="button button-dark" id="ocrRunAllBtn" disabled>Metne çevir →</button>
+          <button type="button" class="button button-quiet hidden" id="ocrCancelBtn">İptal</button>
+          <button type="button" class="button button-quiet" id="ocrTesseractBtn" title="Edge Function yoksa veya kota dolduysa tarayıcı içi OCR dene">Yedek: Tesseract</button>
+        </div>
+      </div>
+
+      <div class="ocr-page-strip hidden" id="ocrPageStrip" aria-label="Sayfa sırası"></div>
+
+      <div class="ocr-progress hidden" id="ocrProgress">
+        <div class="ocr-progress-track"><div class="ocr-progress-fill" id="ocrProgressBar"></div></div>
+        <span id="ocrProgressText">Hazırlanıyor…</span>
+      </div>
+
+      <div class="ocr-mobile-tabs" role="tablist">
+        <button type="button" class="ocr-mobile-tab active" data-ocr-mobile-pane="photo">Fotoğraf</button>
+        <button type="button" class="ocr-mobile-tab" data-ocr-mobile-pane="text">Metin & Önizleme</button>
+      </div>
+
+      <div class="ocr-studio-grid" id="ocrStudioGrid" data-mobile-pane="photo">
+        <section class="ocr-pane ocr-pane-photo" aria-label="Orijinal fotoğraf">
+          <div class="ocr-pane-bar">
+            <div class="ocr-pane-tools">
+              <button type="button" class="ocr-tool-btn" id="ocrPrevPage" title="Önceki sayfa" aria-label="Önceki sayfa">‹</button>
+              <span class="ocr-page-counter" id="ocrPageCounter">0 / 0</span>
+              <button type="button" class="ocr-tool-btn" id="ocrNextPage" title="Sonraki sayfa" aria-label="Sonraki sayfa">›</button>
+            </div>
+            <div class="ocr-pane-tools">
+              <button type="button" class="ocr-tool-btn" id="ocrRotateLeft" title="Sola 90° döndür" aria-label="Sola döndür">↶</button>
+              <button type="button" class="ocr-tool-btn" id="ocrRotateRight" title="Sağa 90° döndür" aria-label="Sağa döndür">↷</button>
+              <label class="ocr-enhance-toggle" title="Karanlık, gölgeli veya silik kurşun kalem notları için yüksek kontrast">
+                <input type="checkbox" id="ocrEnhanceToggle" />
+                <span>Gölgeleri temizle (S/B)</span>
+              </label>
+              <button type="button" class="ocr-tool-btn" id="ocrZoomOut" title="Uzaklaştır" aria-label="Uzaklaştır">−</button>
+              <button type="button" class="ocr-tool-btn ocr-tool-wide" id="ocrZoomReset" title="Sığdır">100%</button>
+              <button type="button" class="ocr-tool-btn" id="ocrZoomIn" title="Yakınlaştır" aria-label="Yakınlaştır">+</button>
+            </div>
+          </div>
+          <div class="ocr-image-stage" id="ocrImageWrap">
+            <div class="ocr-image-empty" id="ocrImageEmpty">
+              <span class="empty-icon">✎</span>
+              <strong>Fotoğraf seçerek başla</strong>
+              <p>Yukarıdaki “+ Fotoğraf ekle” butonundan tek veya birden fazla el yazması sayfa ekleyebilirsin (JPG/PNG/WebP).</p>
+            </div>
+            <canvas id="ocrPreviewCanvas" class="hidden"></canvas>
+          </div>
+        </section>
+
+        <section class="ocr-pane ocr-pane-text" aria-label="Çıkarılan metin">
+          <div class="ocr-pane-bar">
+            <div class="ocr-view-tabs">
+              <button type="button" class="ocr-view-tab active" id="ocrTabEdit">Düzenle</button>
+              <button type="button" class="ocr-view-tab" id="ocrTabPreview">Önizleme (TR/AR)</button>
+            </div>
+            <div class="ocr-pane-tools">
+              <button type="button" class="ocr-tool-btn ocr-tool-wide" id="ocrInsertHeading" title="Başlık ekle">## Başlık</button>
+              <button type="button" class="ocr-tool-btn ocr-tool-wide" id="ocrInsertBullet" title="Madde ekle">• Madde</button>
+              <button type="button" class="ocr-tool-btn ocr-tool-wide ocr-tool-warn" id="ocrFindUncertain" title="Okunamayan sonraki [?] işaretine atla">Sonraki [?] <b id="ocrUncertainCount">0</b></button>
+            </div>
+          </div>
+          <textarea id="ocrText" class="ocr-text" dir="auto" spellcheck="false" placeholder="Metin burada görünecek. Okunamayan kısımlar [?] ile işaretlenir; sol fotoğrafa bakarak kolayca düzeltebilirsin."></textarea>
+          <div id="ocrPreview" class="ocr-preview-surface hidden"></div>
+          <div class="ocr-text-meta">
+            <span id="ocrWordCount">0 kelime · 0 karakter</span>
+            <span>Otomatik okuma kusursuz değildir; Arapça hareke ve özel kavramları kontrol et.</span>
+          </div>
+        </section>
+      </div>
+
       <p class="form-error" id="ocrError" role="alert"></p>
+
+      <div class="ocr-footer">
+        <label class="ocr-title-input">
+          <span>Kayıt başlığı</span>
+          <input id="ocrTitle" type="text" maxlength="120" placeholder="Örn. 3. hafta el yazısı metni" />
+        </label>
+        <div class="ocr-export-actions">
+          <button type="button" class="button button-quiet" id="ocrCopyBtn">Kopyala</button>
+          <button type="button" class="button button-quiet" id="ocrTxtBtn">.txt indir</button>
+          <button type="button" class="button button-outline" id="ocrPrintBtn" title="Metni seçilebilir ve aranabilir vektör PDF olarak kaydet">Yazdır / Seçilebilir PDF</button>
+          <button type="button" class="button button-dark" id="ocrSave" disabled>Havuza PDF kaydet <span>→</span></button>
+        </div>
+      </div>
     </dialog>
 
     <dialog class="app-dialog preview-dialog" id="previewDialog">
