@@ -132,12 +132,10 @@
 
     <dialog class="app-dialog small-dialog" id="authDialog">
       <form id="authForm" method="dialog">
-        <div class="dialog-head"><div><div class="eyebrow" id="authEyebrow">HESAP</div><h2 id="authTitle">Giriş yap</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
-        <p class="dialog-intro" id="authIntro">Bulut havuzuna erişmek için hesabınla giriş yap.</p>
-        <div id="signupNameRow" class="hidden"><label class="field-label">Adın<input id="authName" maxlength="80" placeholder="Ad soyad veya görünen ad" /></label></div>
-        <label class="field-label">E-posta<input id="authEmail" type="email" autocomplete="email" required placeholder="ornek@universite.edu.tr" /></label>
-        <label class="field-label">Şifre<input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="En az 8 karakter" /></label>
-        <div class="dialog-actions"><button type="button" class="button button-quiet" id="authModeToggle">Hesap oluştur</button><button type="submit" class="button button-dark" id="authSubmit">Giriş yap →</button></div>
+        <div class="dialog-head"><div><div class="eyebrow" id="authEyebrow">GİRİŞ</div><h2 id="authTitle">Adını ve soyadını yaz</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
+        <p class="dialog-intro" id="authIntro">Şifre veya e-posta gerekmez. Ders notlarını görmek ve paylaşmak için ad soyadını yazman yeterli.</p>
+        <label class="field-label">Ad Soyad<input id="authName" type="text" autocomplete="name" maxlength="80" minlength="3" required placeholder="Adın ve soyadın" /></label>
+        <div class="dialog-actions"><button type="submit" class="button button-dark" id="authSubmit">Havuza gir →</button></div>
         <p class="form-error" id="authError" role="alert"></p>
       </form>
     </dialog>
