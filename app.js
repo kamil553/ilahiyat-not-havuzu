@@ -295,7 +295,7 @@
   function canMerge(material) {
     const mime = (material.mime_type || material.file?.type || "").toLowerCase();
     const name = (material.original_name || material.file_name || "").toLowerCase();
-    return mime === "application/pdf" || mime === "image/png" || mime === "image/jpeg" || mime === "image/webp" || /application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/.test(mime) || /\.(pdf|png|jpe?g|docx)$/.test(name);
+    return mime === "application/pdf" || mime === "image/png" || mime === "image/jpeg" || /application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/.test(mime) || /\.(pdf|png|jpe?g|docx)$/.test(name);
   }
 
   function isImageMaterial(material) {
@@ -420,7 +420,7 @@
   }
 
   async function getDocxMarkup(file) {
-    await loadExternalScript("[https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js](https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js)", () => Boolean(window.mammoth));
+    await loadExternalScript("https://cdn.jsdelivr.net/npm/mammoth@1.13.0/mammoth.browser.min.js", () => Boolean(window.mammoth));
     const result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
     const parsed = new DOMParser().parseFromString(result.value || "", "text/html");
     parsed.querySelectorAll("script,style,iframe,object,embed,form,svg,video,audio").forEach((node) => node.remove());
@@ -428,7 +428,7 @@
       [...node.attributes].forEach((attribute) => {
         const name = attribute.name.toLowerCase();
         if (name.startsWith("on") || name === "srcdoc") node.removeAttribute(attribute.name);
-        if ((name === "href" || name === "src") && /^\s*javascript:/i.test(attribute.value)) node.removeAttribute(attribute.value);
+        if ((name === "href" || name === "src") && /^\s*javascript:/i.test(attribute.value)) node.removeAttribute(attribute.name);
         if (name === "src" && node.tagName === "IMG" && !/^data:image\/(png|jpeg|gif|bmp);base64,/i.test(attribute.value)) node.removeAttribute(attribute.name);
       });
     });
@@ -437,14 +437,14 @@
 
   async function ensurePdfLib() {
     if (!window.__PDF_LIB__?.PDFDocument) {
-      const { PDFDocument } = await import("[https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm](https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm)");
+      const { PDFDocument } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm");
       window.__PDF_LIB__ = { PDFDocument };
     }
     return window.__PDF_LIB__.PDFDocument;
   }
 
   async function docxToPdfBytes(file) {
-    await loadExternalScript("[https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js](https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js)", () => typeof window.html2canvas === "function");
+    await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js", () => typeof window.html2canvas === "function");
     const PDFDocument = await ensurePdfLib();
     const markup = await getDocxMarkup(file);
     const pageWidthCss = 794, pageHeightCss = 1123;
@@ -538,7 +538,7 @@
 
   /* ==================== OCR STÜDYO ==================== */
   const ocrState = {
-    pages: [], // { uid, title, courseId, materialId, blob, thumbUrl, rotation, enhance, text, status, error }
+    pages: [],
     activeIndex: 0,
     zoom: 1,
     running: false,
@@ -861,7 +861,7 @@
     if (!state.session?.access_token) throw new Error("Önce adını ve soyadını yazıp giriş yapmalısın.");
     if (state.session.expires_at && Date.now() > state.session.expires_at - 30000) await refreshSession();
     const { base64, mimeType } = await canvasToJpegPayload(page, 1850);
-    const response = await fetch(`${supabaseUrl}/functions/v1/smart-task, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/smart-task`, {
       method: "POST",
       signal,
       headers: {
@@ -876,7 +876,7 @@
     if (raw) { try { data = JSON.parse(raw); } catch { data = { error: raw }; } }
     if (!response.ok) {
       if (response.status === 404) {
-        throw new Error("Supabase 'ocr-note' Edge Function henüz kurulmamış görünüyor. Kurulum tamamlanana kadar 'Yedek: Tesseract' butonunu kullanabilirsin.");
+        throw new Error("Supabase 'smart-task' Edge Function henüz kurulmamış görünüyor. Kurulum tamamlanana kadar 'Yedek: Tesseract' butonunu kullanabilirsin.");
       }
       throw new Error(data.error || data.message || `Okuma başarısız (${response.status}).`);
     }
@@ -884,7 +884,7 @@
   }
 
   async function callTesseractOcr(page, language, onProgress) {
-    await loadExternalScript("[https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js](https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js)", () => Boolean(window.Tesseract));
+    await loadExternalScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", () => Boolean(window.Tesseract));
     const langMap = { auto: "tur+ara", "tr-ar": "tur+ara", tr: "tur", ar: "ara" };
     const { dataUrl } = await canvasToJpegPayload(page, 1900);
     const { data } = await window.Tesseract.recognize(dataUrl, langMap[language] || "tur+ara", {
@@ -906,7 +906,7 @@
     const language = $("#ocrLanguage").value;
     const mode = $("#ocrMode").value;
     const courseTitle = courseFor(state.selectedCourse || ocrState.pages[0]?.courseId)?.title || "";
-    let errors = [];
+    const errors = [];
 
     try {
       for (let step = 0; step < indices.length; step++) {
@@ -1088,8 +1088,8 @@
     const win = window.open("", "_blank");
     if (!win) { showToast("Tarayıcı yeni pencereyi engelledi. Açılır pencereye izin verip tekrar dene.", "error"); return; }
     const docHtml = `<!doctype html><html lang="tr"><head><meta charset="utf-8" /><title>${html(title)}</title>
-      <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" /><link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
-      <link href="[https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap](https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap)" rel="stylesheet" />
+      <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
       <style>
         @page { size: A4; margin: 16mm 15mm; }
         body { font-family: "DM Sans", "Noto Naskh Arabic", Arial, sans-serif; color: #19241d; line-height: 1.75; font-size: 11.5pt; margin: 0; padding: 0; }
@@ -1134,13 +1134,12 @@
   }
 
   async function textToPdfBytes(text, meta = {}) {
-    await loadExternalScript("[https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js](https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js)", () => typeof window.html2canvas === "function");
+    await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js", () => typeof window.html2canvas === "function");
     const PDFDocument = await ensurePdfLib();
     const pageWidthCss = 794, pageHeightCss = 1123;
     const padX = 56, padTop = 52, padBottom = 56;
     const maxContentHeight = pageHeightCss - padTop - padBottom;
 
-    // Tüm blokları tek tek ölçüp satırları ortadan kesmeden A4 sayfalara böl
     const measureHost = document.createElement("div");
     measureHost.style.cssText = `position:fixed;left:-14000px;top:0;width:${pageWidthCss - padX * 2}px;box-sizing:border-box;font-family:"DM Sans","Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;font-size:14.5px;line-height:1.78;color:#1a241d;background:#fff;`;
     measureHost.innerHTML = `
