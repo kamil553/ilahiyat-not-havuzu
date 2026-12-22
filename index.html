@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>try{if(localStorage.getItem("ilimlik-theme-v1")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
     <link rel="stylesheet" href="styles.css" />
     <script src="config.js"></script>
     <script src="app.js" defer></script>
@@ -26,6 +27,7 @@
           <nav class="primary-nav" aria-label="Ana menü">
             <button class="nav-item active" data-action="home"><span class="nav-icon">⌂</span><span>Genel görünüm</span></button>
             <button class="nav-item" data-action="all-courses"><span class="nav-icon">▤</span><span>Tüm dersler</span></button>
+            <button class="nav-item nav-item-highlight" data-action="my-notes"><span class="nav-icon">↥</span><span>Yüklediklerim</span></button>
           </nav>
 
           <div class="year-heading"><span class="nav-section-label">SINIFLAR</span><button class="tiny-add" data-action="add-course" title="Ders ekle" aria-label="Ders ekle">+</button></div>
@@ -51,6 +53,7 @@
           <div class="breadcrumbs"><span>İlahiyat</span><span class="crumb-divider">/</span><strong id="breadcrumbCurrent">Genel görünüm</strong></div>
           <div class="topbar-actions">
             <label class="global-search"><span aria-hidden="true">⌕</span><input id="globalSearch" type="search" placeholder="Ders veya not ara..." autocomplete="off" /><kbd>⌘ K</kbd></label>
+            <button class="icon-button theme-toggle" id="themeToggle" aria-label="Koyu moda geç" title="Tema değiştir">☾</button>
             <button class="icon-button" data-action="help" aria-label="Bilgi">?</button>
           </div>
         </header>
@@ -96,8 +99,13 @@
             <button class="back-link" data-action="back-courses">← Derslere dön</button>
             <div class="course-detail-head"><div><div class="eyebrow" id="detailYear">1. SINIF · GÜZ DÖNEMİ</div><h1 id="detailTitle">Ders adı</h1><p class="subheading" id="detailMeta">Ders notları</p></div><button class="button button-dark" data-action="upload"><span class="button-plus">+</span> Not ekle</button></div>
             <div class="detail-tabs"><button class="detail-tab active" data-type-filter="all">Tüm notlar <span id="detailAllCount">0</span></button><button class="detail-tab" data-type-filter="note">Orijinal yüklemeler</button><button class="detail-tab" data-type-filter="combined">PDF çıktıları</button></div>
-            <div class="materials-toolbar"><div><strong id="materialSelectionLabel">Ders notları</strong><span id="materialSelectionCount">0 not</span></div><button class="button button-outline" id="mergeButton" disabled><span>▣</span> PDF’ye çevir / birleştir <span class="selection-badge" id="selectedCount">0</span></button></div>
+            <div class="materials-toolbar"><div><strong id="materialSelectionLabel">Ders notları</strong><span id="materialSelectionCount">0 not</span></div><div class="toolbar-actions-group"><button class="button button-outline" id="ocrButton" disabled title="Tek bir el yazısı fotoğrafı seç"><span>✎</span> El yazısını metne çevir</button><button class="button button-outline" id="mergeButton" disabled><span>▣</span> PDF’ye çevir / birleştir <span class="selection-badge" id="selectedCount">0</span></button></div></div>
             <div id="materialList" class="material-list"></div>
+          </section>
+
+          <section class="view hidden" id="myNotesView">
+            <div class="page-heading-row"><div><div class="eyebrow">SENİN YÜKLEDİKLERİN</div><h1>Yüklediklerim</h1><p class="subheading">Yüklediğin notları buradan görüntüle, indir veya sil.</p></div><button class="button button-dark" data-action="upload"><span class="button-plus">+</span> Not ekle</button></div>
+            <div id="myNotesList" class="recent-list"></div>
           </section>
         </div>
         <footer class="footer"><span>İlimlik · İlahiyat öğrencilerinin ortak çalışma alanı</span><button data-action="help">Nasıl çalışır?</button></footer>
@@ -138,6 +146,15 @@
         <div class="dialog-actions"><button type="submit" class="button button-dark" id="authSubmit">Havuza gir →</button></div>
         <p class="form-error" id="authError" role="alert"></p>
       </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="ocrDialog">
+      <div class="dialog-head"><div><div class="eyebrow">EL YAZISINDAN METİN</div><h2>Metni kontrol et</h2></div><button class="dialog-close" type="button" data-action="close-dialog" aria-label="Kapat">×</button></div>
+      <p class="dialog-intro">Otomatik okuma kusursuz değildir. Aşağıdaki metni düzeltip PDF olarak kaydedebilirsin. Orijinal fotoğraf ayrıca korunur.</p>
+      <div id="ocrProgress" class="mode-notice"><span class="notice-icon">i</span><span id="ocrProgressText">Metin okunuyor…</span></div>
+      <textarea id="ocrText" class="ocr-text" dir="auto" rows="14" placeholder="Okunan metin burada görünecek; buradan düzeltebilirsin…"></textarea>
+      <div class="dialog-actions"><button type="button" class="button button-quiet" data-action="close-dialog">Vazgeç</button><button type="button" class="button button-dark" id="ocrSave" disabled>PDF olarak kaydet <span>→</span></button></div>
+      <p class="form-error" id="ocrError" role="alert"></p>
     </dialog>
 
     <dialog class="app-dialog preview-dialog" id="previewDialog">

@@ -12,6 +12,7 @@
   const COURSE_STORE_KEY = "ilimlik-courses-2026-2027-guz-v1";
   const PROFILE_KEY = "ilimlik-profile-v1";
   const SESSION_KEY = "ilimlik-cloud-session-v1";
+  const THEME_KEY = "ilimlik-theme-v1";
   const MAX_FILE_BYTES = 50 * 1024 * 1024;
   const typeLabels = { note: "Orijinal not", combined: "PDF çıktısı" };
   const typeIcons = { note: "▤", combined: "▣" };
@@ -53,12 +54,29 @@
   function readProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null") || { name: "Öğrenci" }; } catch { return { name: "Öğrenci" }; } }
   function saveSession(session) { state.session = session; if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); }
   function saveProfile(profile) { state.profile = profile; localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
+  function readTheme() { try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; } catch { return "light"; } }
+  function applyTheme(theme) {
+    const dark = theme === "dark";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    const toggle = $("#themeToggle");
+    if (toggle) { toggle.textContent = dark ? "☀" : "☾"; toggle.setAttribute("aria-label", dark ? "Açık moda geç" : "Koyu moda geç"); }
+  }
+  function toggleTheme() {
+    const next = readTheme() === "dark" ? "light" : "dark";
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* localStorage kapalıysa yoksay */ }
+    applyTheme(next);
+  }
   function html(value) { return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]); }
   function id() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
   function initials(name) { return (name || "Ö").trim().split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toLocaleUpperCase("tr"); }
   function formatDate(value) { return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value)); }
   function formatSize(bytes) { if (!bytes) return "Dosya"; if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`; return `${(bytes / (1024 * 1024)).toFixed(1)} MB`; }
   function courseFor(courseId) { return state.courses.find((course) => course.id === courseId); }
+  function isOwnMaterial(material) {
+    if (!cloudMode) return true;
+    const userId = state.session?.user?.id;
+    return Boolean(userId && material.uploader_id === userId);
+  }
 
   function openLocalDB() {
     return new Promise((resolve, reject) => {
@@ -83,6 +101,13 @@
     return new Promise((resolve, reject) => {
       const request = state.db.transaction(MATERIAL_STORE, "readwrite").objectStore(MATERIAL_STORE).put(material);
       request.onsuccess = () => resolve(material);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  function localDeleteMaterial(materialId) {
+    return new Promise((resolve, reject) => {
+      const request = state.db.transaction(MATERIAL_STORE, "readwrite").objectStore(MATERIAL_STORE).delete(materialId);
+      request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);
     });
   }
@@ -164,7 +189,8 @@
     const mergeable = canMerge(material);
     const showCheck = options.selectable && mergeable;
     const selected = state.selectedIds.has(material.id);
-    return `<article class="material-row" data-material="${html(material.id)}"><div class="material-leading">${showCheck ? `<label class="material-check"><input type="checkbox" data-select-material="${html(material.id)}" ${selected ? "checked" : ""} aria-label="${html(material.title)} seç" /><span></span></label>` : ""}<span class="material-type-icon type-${html(material.type || material.material_type)}">${typeIcons[material.type || material.material_type] || "▤"}</span></div><button class="material-main" data-preview="${html(material.id)}"><strong>${html(material.title)}</strong><span>${html(material.uploader || "Öğrenci")} <i>·</i> ${html(label)} <i>·</i> ${html(formatDate(material.created_at))}</span></button><span class="material-size">${html(formatSize(material.size || material.file_size))}</span><button class="row-action" data-download="${html(material.id)}" title="İndir" aria-label="${html(material.title)} indir">↓</button></article>`;
+    const owned = isOwnMaterial(material);
+    return `<article class="material-row" data-material="${html(material.id)}"><div class="material-leading">${showCheck ? `<label class="material-check"><input type="checkbox" data-select-material="${html(material.id)}" ${selected ? "checked" : ""} aria-label="${html(material.title)} seç" /><span></span></label>` : ""}<span class="material-type-icon type-${html(material.type || material.material_type)}">${typeIcons[material.type || material.material_type] || "▤"}</span></div><button class="material-main" data-preview="${html(material.id)}"><strong>${html(material.title)}</strong><span>${html(material.uploader || "Öğrenci")} <i>·</i> ${html(label)} <i>·</i> ${html(formatDate(material.created_at))}</span></button><span class="material-size">${html(formatSize(material.size || material.file_size))}</span><button class="row-action" data-download="${html(material.id)}" title="İndir" aria-label="${html(material.title)} indir">↓</button>${owned ? `<button class="row-action row-action-danger" data-delete="${html(material.id)}" title="Sil" aria-label="${html(material.title)} sil">🗑</button>` : ""}</article>`;
   }
 
   function render() {
@@ -177,7 +203,18 @@
     renderAllCourses();
     renderRecent();
     renderSelectedCourse();
+    renderMyNotes();
     populateCourseOptions();
+  }
+
+  function renderMyNotes() {
+    const list = $("#myNotesList");
+    if (!list) return;
+    const mine = state.materials.filter(isOwnMaterial).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    list.innerHTML = mine.length ? mine.map((material) => {
+      const course = courseFor(material.course_id);
+      return `<article class="recent-row"><span class="recent-icon type-${html(material.type || material.material_type)}">${typeIcons[material.type || material.material_type] || "▤"}</span><button data-preview="${html(material.id)}" class="recent-main"><strong>${html(material.title)}</strong><span>${html(course?.title || "Ders")} · ${html(typeLabels[material.type || material.material_type] || "Ders notu")} · ${html(formatDate(material.created_at))}</span></button><button class="row-action" data-download="${html(material.id)}" title="İndir" aria-label="İndir">↓</button><button class="row-action row-action-danger" data-delete="${html(material.id)}" title="Sil" aria-label="Sil">🗑</button></article>`;
+    }).join("") : `<div class="empty-state"><span class="empty-icon">★</span><strong>Henüz not yüklemedin</strong><p>${cloudMode ? "Bu cihazdaki oturumla yüklediğin notlar burada görünür." : "Eklediğin notlar burada listelenir."}</p><button class="button button-outline" data-action="upload">Not paylaş →</button></div>`;
   }
 
   function emptyCourses() { return `<div class="empty-state"><span class="empty-icon">▤</span><strong>Henüz ders yok</strong><p>Ders kataloğunu oluşturunca burada görünür.</p></div>`; }
@@ -193,7 +230,8 @@
     const items = [...state.materials].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
     $("#recentMaterials").innerHTML = items.length ? items.map((material) => {
       const course = courseFor(material.course_id);
-      return `<article class="recent-row"><span class="recent-icon type-${html(material.type || material.material_type)}">${typeIcons[material.type || material.material_type] || "▤"}</span><button data-preview="${html(material.id)}" class="recent-main"><strong>${html(material.title)}</strong><span>${html(course?.title || "Ders")} · ${html(material.uploader || "Öğrenci")}</span></button><span class="recent-kind">${html(typeLabels[material.type || material.material_type] || "Ders notu")}</span><button class="row-action" data-download="${html(material.id)}" title="İndir" aria-label="İndir">↓</button></article>`;
+      const owned = isOwnMaterial(material);
+      return `<article class="recent-row"><span class="recent-icon type-${html(material.type || material.material_type)}">${typeIcons[material.type || material.material_type] || "▤"}</span><button data-preview="${html(material.id)}" class="recent-main"><strong>${html(material.title)}</strong><span>${html(course?.title || "Ders")} · ${html(material.uploader || "Öğrenci")}</span></button><span class="recent-kind">${html(typeLabels[material.type || material.material_type] || "Ders notu")}</span><button class="row-action" data-download="${html(material.id)}" title="İndir" aria-label="İndir">↓</button>${owned ? `<button class="row-action row-action-danger" data-delete="${html(material.id)}" title="Sil" aria-label="Sil">🗑</button>` : ""}</article>`;
     }).join("") : `<div class="empty-state empty-inline"><span class="empty-icon">✳</span><strong>Havuz henüz boş</strong><p>İlk notu sen ekleyebilirsin.</p><button class="button button-outline" data-action="upload">Not paylaş →</button></div>`;
   }
 
@@ -228,12 +266,16 @@
     $("#homeView").classList.toggle("hidden", name !== "home");
     $("#coursesView").classList.toggle("hidden", name !== "courses");
     $("#courseDetailView").classList.toggle("hidden", name !== "detail");
-    const title = name === "home" ? "Genel görünüm" : name === "detail" ? (courseFor(state.selectedCourse)?.title || "Ders") : state.selectedYear === "all" ? "Tüm dersler" : `${state.selectedYear}. sınıf`;
+    $("#myNotesView").classList.toggle("hidden", name !== "mynotes");
+    const title = name === "home" ? "Genel görünüm" : name === "mynotes" ? "Yüklediklerim" : name === "detail" ? (courseFor(state.selectedCourse)?.title || "Ders") : state.selectedYear === "all" ? "Tüm dersler" : `${state.selectedYear}. sınıf`;
     $("#breadcrumbCurrent").textContent = title;
+    const navMap = { home: "home", courses: "all-courses", mynotes: "my-notes" };
+    $$(".primary-nav .nav-item").forEach((button) => button.classList.toggle("active", button.dataset.action === navMap[name]));
     if (name !== "detail") $("#sidebar").classList.remove("open");
     if (name === "courses") { $("#coursesHeading").textContent = state.selectedYear === "all" ? "Tüm dersler" : `${state.selectedYear}. sınıf`;
       $("#coursesEyebrow").textContent = state.selectedYear === "all" ? "DERS KATALOĞU" : `${state.selectedYear}. SINIF`; renderAllCourses(); }
     if (name === "detail") renderSelectedCourse();
+    if (name === "mynotes") renderMyNotes();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -253,6 +295,11 @@
     const count = state.selectedIds.size;
     $("#selectedCount").textContent = count;
     $("#mergeButton").disabled = count < 1;
+    const ocrButton = $("#ocrButton");
+    if (ocrButton) {
+      const selected = [...state.selectedIds].map((materialId) => state.materials.find((item) => item.id === materialId)).filter(Boolean);
+      ocrButton.disabled = !(selected.length === 1 && isImageMaterial(selected[0]));
+    }
   }
 
   function showToast(message, kind = "success") {
@@ -392,6 +439,7 @@
     } finally { container.remove(); }
   }
 
+  let previewObjectUrl = null;
   async function openPreview(materialId) {
     const material = state.materials.find((item) => item.id === materialId);
     if (!material) return;
@@ -402,7 +450,9 @@
     openDialog("#previewDialog");
     try {
       const blob = await getMaterialBlob(material);
+      if (previewObjectUrl) { try { URL.revokeObjectURL(previewObjectUrl); } catch { /* yoksay */ } }
       const url = materialObjectUrl(material, blob);
+      previewObjectUrl = url;
       const anchor = $("#downloadOriginal"); anchor.href = url; anchor.download = material.original_name || material.file_name || "ders-notu";
       const mime = material.mime_type || blob.type;
       const stage = $("#previewStage"); stage.innerHTML = "";
@@ -428,6 +478,125 @@
       const anchor = document.createElement("a"); anchor.href = url; anchor.download = material.original_name || material.file_name || material.title; document.body.append(anchor); anchor.click(); anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (failure) { showToast(failure.message || "Dosya indirilemedi.", "error"); }
+  }
+
+  async function deleteMaterial(materialId) {
+    const material = state.materials.find((item) => item.id === materialId);
+    if (!material) return;
+    if (!isOwnMaterial(material)) { showToast("Bu notu yalnızca yükleyen kişi silebilir.", "error"); return; }
+    if (!confirm(`“${material.title}” notunu silmek istediğine emin misin? Bu işlem geri alınamaz.`)) return;
+    try {
+      if (!cloudMode) {
+        await localDeleteMaterial(materialId);
+      } else {
+        const removed = await authFetch(`/rest/v1/materials?id=eq.${encodeURIComponent(materialId)}`, {
+          method: "DELETE", headers: { Prefer: "return=representation" }
+        });
+        if (!Array.isArray(removed) || removed.length === 0) throw new Error("Bu notu yalnızca yükleyen kişi silebilir.");
+        if (material.file_path) {
+          try {
+            await authFetch(`/storage/v1/object/materials/${material.file_path.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
+          } catch { /* Kayıt silindi; depodaki dosya temizliği başarısızsa önemli değil. */ }
+        }
+      }
+      state.selectedIds.delete(materialId);
+      await reloadData();
+      showToast("Not silindi.");
+    } catch (failure) { showToast(failure.message || "Not silinemedi.", "error"); }
+  }
+
+  function isImageMaterial(material) {
+    const mime = (material.mime_type || material.file?.type || "").toLowerCase();
+    const name = (material.original_name || material.file_name || "").toLowerCase();
+    return mime === "image/png" || mime === "image/jpeg" || /\.(png|jpe?g)$/.test(name);
+  }
+
+  async function ensurePdfLib() {
+    if (!window.__PDF_LIB__?.PDFDocument) {
+      const { PDFDocument } = await import("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm");
+      window.__PDF_LIB__ = { PDFDocument };
+    }
+    return window.__PDF_LIB__.PDFDocument;
+  }
+
+  async function ocrImageToText(blob, onProgress) {
+    await loadExternalScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", () => Boolean(window.Tesseract));
+    const url = URL.createObjectURL(blob);
+    try {
+      const { data } = await window.Tesseract.recognize(url, "tur+ara", {
+        logger: (message) => { if (message.status === "recognizing text" && onProgress) onProgress(Math.round((message.progress || 0) * 100)); }
+      });
+      return (data?.text || "").trim();
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  async function textToPdfBytes(text) {
+    await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js", () => typeof window.html2canvas === "function");
+    const PDFDocument = await ensurePdfLib();
+    const pageWidthCss = 794, pageHeightCss = 1123;
+    const container = document.createElement("article");
+    container.dir = "auto";
+    container.style.cssText = `position:fixed;left:-12000px;top:0;width:${pageWidthCss}px;min-height:${pageHeightCss}px;box-sizing:border-box;padding:72px 68px;background:#fff;color:#171717;font-family:Arial,"Noto Sans Arabic","Segoe UI",sans-serif;font-size:17px;line-height:1.7;white-space:pre-wrap;word-wrap:break-word;`;
+    container.textContent = text || "Metin bulunamadı.";
+    document.body.append(container);
+    try {
+      await document.fonts.ready;
+      const pageCount = Math.max(1, Math.ceil(container.scrollHeight / pageHeightCss));
+      const documentPdf = await PDFDocument.create();
+      const pageWidthPdf = 595.28, pageHeightPdf = 841.89;
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        const canvas = await window.html2canvas(container, { scale: 1.5, x: 0, y: pageIndex * pageHeightCss, width: pageWidthCss, height: pageHeightCss, windowWidth: pageWidthCss, windowHeight: pageHeightCss, backgroundColor: "#ffffff", useCORS: false, logging: false });
+        const image = await documentPdf.embedPng(canvas.toDataURL("image/png"));
+        const page = documentPdf.addPage([pageWidthPdf, pageHeightPdf]);
+        page.drawImage(image, { x: 0, y: 0, width: pageWidthPdf, height: pageHeightPdf });
+      }
+      return await documentPdf.save();
+    } finally { container.remove(); }
+  }
+
+  let ocrSourceMaterial = null;
+
+  async function openOcrForSelection() {
+    const selected = [...state.selectedIds].map((materialId) => state.materials.find((item) => item.id === materialId)).filter(Boolean);
+    if (selected.length !== 1 || !isImageMaterial(selected[0])) { showToast("Tek bir el yazısı fotoğrafı (JPG/PNG) seç.", "error"); return; }
+    ocrSourceMaterial = selected[0];
+    $("#ocrText").value = "";
+    $("#ocrError").textContent = "";
+    $("#ocrSave").disabled = true;
+    $("#ocrProgress").classList.remove("hidden");
+    $("#ocrProgressText").textContent = "Metin okunuyor… (ilk seferde araçlar indirilir, biraz sürebilir)";
+    openDialog("#ocrDialog");
+    try {
+      const blob = await getMaterialBlob(ocrSourceMaterial);
+      const text = await ocrImageToText(blob, (percent) => { $("#ocrProgressText").textContent = `Metin okunuyor… %${percent}`; });
+      $("#ocrText").value = text;
+      $("#ocrProgress").classList.add("hidden");
+      $("#ocrSave").disabled = false;
+      if (!text) $("#ocrError").textContent = "Metin okunamadı. Fotoğraf net değilse yeniden çekip deneyin ya da metni elle yazın.";
+    } catch (failure) {
+      $("#ocrProgress").classList.add("hidden");
+      $("#ocrSave").disabled = false;
+      $("#ocrError").textContent = (failure.message || "Okuma başarısız.") + " Metni elle yazıp yine de kaydedebilirsin.";
+    }
+  }
+
+  async function saveOcrPdf() {
+    const material = ocrSourceMaterial;
+    if (!material) return;
+    const text = $("#ocrText").value.trim();
+    if (!text) { $("#ocrError").textContent = "Kaydedilecek metin yok."; return; }
+    const button = $("#ocrSave"); const label = button.innerHTML; button.disabled = true; button.innerHTML = "PDF hazırlanıyor…";
+    try {
+      const bytes = await textToPdfBytes(text);
+      const course = courseFor(material.course_id);
+      const title = `Metin: ${material.title}`;
+      const description = `${material.title} notundaki el yazısı metne çevrildi. Orijinal fotoğraf ayrıca korunur.`;
+      const file = new File([bytes], `${(course?.title || "not")} - ${title}.pdf`, { type: "application/pdf" });
+      await saveMaterial({ courseId: material.course_id, title, type: "combined", description, file, sourceIds: [material.id] });
+      closeDialogs(); state.selectedIds.clear(); await reloadData(); showToast("El yazısı metni PDF olarak eklendi.");
+    } catch (failure) {
+      $("#ocrError").textContent = failure.message || "PDF oluşturulamadı.";
+    } finally { button.innerHTML = label; button.disabled = false; }
   }
 
   async function mergeSelected() {
@@ -592,6 +761,7 @@
   function handleAction(action) {
     if (action === "home") { state.selectedYear = "all"; showView("home"); }
     else if (action === "all-courses") { state.selectedYear = "all"; showView("courses"); }
+    else if (action === "my-notes") showView("mynotes");
     else if (action === "back-courses") { showView("courses"); }
     else if (action === "upload") openUploadDialog();
     else if (action === "add-course") openCourseDialog();
@@ -611,6 +781,8 @@
       if (previewButton) { openPreview(previewButton.dataset.preview); return; }
       const downloadButton = event.target.closest("[data-download]");
       if (downloadButton) { downloadMaterial(downloadButton.dataset.download); return; }
+      const deleteButton = event.target.closest("[data-delete]");
+      if (deleteButton) { deleteMaterial(deleteButton.dataset.delete); return; }
     });
     $$("[data-year]").forEach((button) => button.addEventListener("click", () => { state.selectedYear = button.dataset.year; showView("courses"); }));
     $$("[data-year-filter]").forEach((button) => button.addEventListener("click", () => { state.selectedYear = button.dataset.yearFilter; renderAllCourses(); $("#coursesHeading").textContent = state.selectedYear === "all" ? "Tüm dersler" : `${state.selectedYear}. sınıf`; }));
@@ -620,6 +792,8 @@
     $("#authForm").addEventListener("submit", handleAuth);
     $("#globalSearch").addEventListener("input", (event) => { state.search = event.target.value.trim(); if (state.view === "courses") renderAllCourses(); if (state.view === "detail") renderSelectedCourse(); });
     $("#mergeButton").addEventListener("click", mergeSelected);
+    $("#ocrButton").addEventListener("click", openOcrForSelection);
+    $("#ocrSave").addEventListener("click", saveOcrPdf);
     $("#materialList").addEventListener("change", (event) => {
       const checkbox = event.target.closest("[data-select-material]"); if (!checkbox) return;
       if (checkbox.checked) state.selectedIds.add(checkbox.dataset.selectMaterial); else state.selectedIds.delete(checkbox.dataset.selectMaterial);
@@ -630,11 +804,13 @@
     dropzone.addEventListener("dragover", (event) => { event.preventDefault(); dropzone.classList.add("drag-over"); });
     dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
     dropzone.addEventListener("drop", (event) => { event.preventDefault(); dropzone.classList.remove("drag-over"); const file = event.dataTransfer.files?.[0]; if (!file) return; const transfer = new DataTransfer(); transfer.items.add(file); $("#uploadFile").files = transfer.files; $("#uploadFile").dispatchEvent(new Event("change")); });
+    $("#themeToggle").addEventListener("click", toggleTheme);
     $("#dismissNotice").addEventListener("click", () => $("#modeNotice").classList.add("hidden"));
     document.addEventListener("keydown", (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); $("#globalSearch").focus(); } if (event.key === "Escape") $("#sidebar").classList.remove("open"); });
   }
 
   async function init() {
+    applyTheme(readTheme());
     try { state.db = await openLocalDB(); } catch (failure) { setModeNotice(`Tarayıcıda yerel dosya depolaması açılamadı: ${failure.message}`); }
     if (cloudMode) setModeNotice("Paylaşılan bulut modu etkin. Başlamak için adını ve soyadını yaz.");
     else setModeNotice("Yerel demo: ders ve dosyalar yalnızca bu tarayıcıda saklanır, diğer öğrencilere görünmez. Supabase bağlantısı README’de.");
