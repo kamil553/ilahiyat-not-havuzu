@@ -4,6 +4,6 @@
  * Leave both values empty to use this browser-only demo.
  */
 window.ILAHIYAT_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://cyjgqqwzzsapjluivufz.supabase.co",
+  supabaseAnonKey: "sb_publishable_wm66-yqMLDZ7dGXGmZiygw_kg7UIdu2"
 };
