@@ -298,24 +298,28 @@
     return mime === "application/pdf" || mime === "image/png" || mime === "image/jpeg" || /application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/.test(mime) || /\.(pdf|png|jpe?g|docx)$/.test(name);
   }
 
-  function isImageMaterial(material) {
+function isPdfMaterial(material) {
     const mime = (material.mime_type || material.file?.type || "").toLowerCase();
     const name = (material.original_name || material.file_name || "").toLowerCase();
-    return mime === "image/png" || mime === "image/jpeg" || mime === "image/webp" || /\.(png|jpe?g|webp)$/.test(name);
+    return mime === "application/pdf" || /\.pdf$/i.test(name);
   }
 
-  function updateMergeButton() {
+  function isOcrMaterial(material) {
+    return isImageMaterial(material) || isPdfMaterial(material);
+  }
+
+ function updateMergeButton() {
     const count = state.selectedIds.size;
     $("#selectedCount").textContent = count;
     $("#mergeButton").disabled = count < 1;
     const ocrButton = $("#ocrButton");
     if (ocrButton) {
-      const selectedImages = [...state.selectedIds]
+      const selectedOcrItems = [...state.selectedIds]
         .map((materialId) => state.materials.find((item) => item.id === materialId))
-        .filter((item) => item && isImageMaterial(item));
+        .filter((item) => item && isOcrMaterial(item));
       ocrButton.disabled = false;
-      ocrButton.innerHTML = selectedImages.length > 0
-        ? `<span>✎</span> Metne çevir <span class="selection-badge">${selectedImages.length}</span>`
+      ocrButton.innerHTML = selectedOcrItems.length > 0
+        ? `<span>✎</span> Metne çevir <span class="selection-badge">${selectedOcrItems.length}</span>`
         : `<span>✎</span> El yazısını metne çevir`;
     }
   }
@@ -442,7 +446,72 @@
     }
     return window.__PDF_LIB__.PDFDocument;
   }
+async function ensurePdfJs() {
+    if (!window.__PDF_JS__) {
+      const pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.269/build/pdf.min.mjs");
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.269/build/pdf.worker.min.mjs";
+      window.__PDF_JS__ = pdfjsLib;
+    }
+    return window.__PDF_JS__;
+  }
 
+  async function pdfBlobToOcrPages(blob, { title, courseId = null, materialId = null, maxPages = MAX_OCR_PAGES, onProgress } = {}) {
+    const pdfjsLib = await ensurePdfJs();
+    const data = new Uint8Array(await blob.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({ data }).promise;
+    const totalPages = pdf.numPages;
+    const limit = Math.min(totalPages, maxPages);
+    const pages = [];
+
+    try {
+      for (let pageNum = 1; pageNum <= limit; pageNum++) {
+        if (onProgress) onProgress(pageNum, limit, totalPages);
+        const page = await pdf.getPage(pageNum);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const maxSide = Math.max(1, baseViewport.width, baseViewport.height);
+        const scale = Math.min(2.5, 1850 / maxSide);
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const pageBlob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            (result) => (result ? resolve(result) : reject(new Error(`Sayfa ${pageNum} görsele çevrilemedi.`))),
+            "image/jpeg",
+            0.9
+          );
+        });
+        canvas.width = 0;
+        canvas.height = 0;
+        page.cleanup?.();
+
+        pages.push({
+          uid: id(),
+          title: totalPages > 1 ? `${title} - s.${pageNum}` : title,
+          courseId,
+          materialId,
+          blob: pageBlob,
+          thumbUrl: URL.createObjectURL(pageBlob),
+          rotation: 0,
+          enhance: false,
+          text: "",
+          status: "pending",
+          error: ""
+        });
+      }
+      return { pages, totalPages, truncated: totalPages > limit };
+    } finally {
+      pdf.cleanup?.();
+      await pdf.destroy?.();
+    }
+  }
   async function docxToPdfBytes(file) {
     await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js", () => typeof window.html2canvas === "function");
     const PDFDocument = await ensurePdfLib();
@@ -970,7 +1039,7 @@
     $$("[data-ocr-mobile-pane]").forEach((btn) => btn.classList.toggle("active", btn.dataset.ocrMobilePane === pane));
   }
 
-  async function openOcrForSelection() {
+ async function openOcrForSelection() {
     clearOcrPages();
     $("#ocrText").value = "";
     $("#ocrError").textContent = "";
@@ -983,13 +1052,13 @@
     const selectedMaterials = [...state.selectedIds]
       .map((materialId) => state.materials.find((item) => item.id === materialId))
       .filter(Boolean);
-    const imageMaterials = selectedMaterials.filter(isImageMaterial);
-    if (selectedMaterials.length > 0 && imageMaterials.length === 0) {
-      showToast("El yazısını metne çevirmek için JPG veya PNG fotoğrafı seç.", "error");
+    const ocrMaterials = selectedMaterials.filter(isOcrMaterial);
+    if (selectedMaterials.length > 0 && ocrMaterials.length === 0) {
+      showToast("El yazısını metne çevirmek için JPG, PNG, WebP veya PDF seç.", "error");
       return;
     }
-    if (selectedMaterials.length > imageMaterials.length) {
-      showToast("PDF/Word dosyaları atlandı; yalnızca görseller eklendi.");
+    if (selectedMaterials.length > ocrMaterials.length) {
+      showToast("Word (.docx) dosyaları atlandı; yalnızca görsel ve PDF eklendi.");
     }
 
     openDialog("#ocrDialog");
@@ -997,29 +1066,61 @@
     await renderActiveOcrCanvas();
     updateOcrTextStats();
 
-    if (imageMaterials.length > 0) {
-      setOcrProgress(10, `Seçili fotoğraf(lar) yükleniyor… (${imageMaterials.length})`);
-      for (const material of imageMaterials.slice(0, MAX_OCR_PAGES)) {
+    if (ocrMaterials.length > 0) {
+      const loadErrors = [];
+      let truncatedNote = "";
+      setOcrProgress(8, `Seçili dosya(lar) yükleniyor… (${ocrMaterials.length})`);
+
+      for (const material of ocrMaterials) {
+        const remaining = MAX_OCR_PAGES - ocrState.pages.length;
+        if (remaining <= 0) {
+          truncatedNote = `Tek seferde en fazla ${MAX_OCR_PAGES} sayfa eklenebilir.`;
+          break;
+        }
         try {
           const blob = await getMaterialBlob(material);
-          ocrState.pages.push({
-            uid: id(),
-            title: material.title,
-            courseId: material.course_id,
-            materialId: material.id,
-            blob,
-            thumbUrl: URL.createObjectURL(blob),
-            rotation: 0,
-            enhance: false,
-            text: "",
-            status: "pending",
-            error: ""
-          });
+          if (isPdfMaterial(material)) {
+            const { pages, totalPages, truncated } = await pdfBlobToOcrPages(blob, {
+              title: material.title,
+              courseId: material.course_id,
+              materialId: material.id,
+              maxPages: remaining,
+              onProgress: (pageNum, limit, total) => {
+                const pct = Math.round((pageNum / limit) * 100);
+                setOcrProgress(pct, `PDF sayfaya çevriliyor… (${pageNum}/${total}) ${material.title}`);
+              }
+            });
+            ocrState.pages.push(...pages);
+            if (truncated) {
+              truncatedNote = `${material.title} ${totalPages} sayfa; sınır nedeniyle ilk ${pages.length} sayfa eklendi.`;
+            }
+          } else {
+            ocrState.pages.push({
+              uid: id(),
+              title: material.title,
+              courseId: material.course_id,
+              materialId: material.id,
+              blob,
+              thumbUrl: URL.createObjectURL(blob),
+              rotation: 0,
+              enhance: false,
+              text: "",
+              status: "pending",
+              error: ""
+            });
+          }
         } catch (failure) {
-          $("#ocrError").textContent = `${material.title} indirilemedi: ${failure.message}`;
+          const msg = failure?.name === "PasswordException"
+            ? "Şifreli PDF okunamıyor."
+            : (failure.message || "Dosya hazırlanamadı.");
+          loadErrors.push(`${material.title}: ${msg}`);
         }
       }
+
       setOcrProgress(0, "", false);
+      if (loadErrors.length || truncatedNote) {
+        $("#ocrError").textContent = [...loadErrors, truncatedNote].filter(Boolean).join(" · ");
+      }
       $("#ocrTitle").value = defaultOcrTitle();
       renderOcrPageStrip();
       await renderActiveOcrCanvas();
@@ -1027,25 +1128,81 @@
   }
 
   async function addLocalOcrFiles(fileList) {
-    const files = [...(fileList || [])].filter((file) => /^image\/(png|jpeg|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name));
-    if (!files.length) { showToast("Lütfen JPG, PNG veya WebP fotoğraf seç.", "error"); return; }
-    const remaining = MAX_OCR_PAGES - ocrState.pages.length;
-    if (remaining <= 0) { showToast(`Tek seferde en fazla ${MAX_OCR_PAGES} sayfa eklenebilir.`, "error"); return; }
-    for (const file of files.slice(0, remaining)) {
-      ocrState.pages.push({
-        uid: id(),
-        title: file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 60) || "Sayfa",
-        courseId: state.selectedCourse || state.courses[0]?.id || null,
-        materialId: null,
-        blob: file,
-        thumbUrl: URL.createObjectURL(file),
-        rotation: 0,
-        enhance: false,
-        text: "",
-        status: "pending",
-        error: ""
-      });
+    const isPdfFile = (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    const isImgFile = (file) => /^image\/(png|jpeg|webp)$/i.test(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
+    const files = [...(fileList || [])].filter((file) => isImgFile(file) || isPdfFile(file));
+    if (!files.length) { showToast("Lütfen JPG, PNG, WebP veya PDF dosyası seç.", "error"); return; }
+    if (MAX_OCR_PAGES - ocrState.pages.length <= 0) {
+      showToast(`Tek seferde en fazla ${MAX_OCR_PAGES} sayfa eklenebilir.`, "error");
+      return;
     }
+
+    const firstNewIndex = ocrState.pages.length;
+    const loadErrors = [];
+    let truncatedNote = "";
+    $("#ocrAddFileBtn").disabled = true;
+
+    try {
+      for (const file of files) {
+        const remaining = MAX_OCR_PAGES - ocrState.pages.length;
+        if (remaining <= 0) {
+          truncatedNote = `Tek seferde en fazla ${MAX_OCR_PAGES} sayfa eklenebilir.`;
+          break;
+        }
+        const cleanTitle = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 60) || "Sayfa";
+        if (isPdfFile(file)) {
+          try {
+            const { pages, totalPages, truncated } = await pdfBlobToOcrPages(file, {
+              title: cleanTitle,
+              courseId: state.selectedCourse || state.courses[0]?.id || null,
+              materialId: null,
+              maxPages: remaining,
+              onProgress: (pageNum, limit, total) => {
+                const pct = Math.round((pageNum / limit) * 100);
+                setOcrProgress(pct, `PDF sayfaya çevriliyor… (${pageNum}/${total}) ${cleanTitle}`);
+              }
+            });
+            ocrState.pages.push(...pages);
+            if (truncated) {
+              truncatedNote = `${cleanTitle} ${totalPages} sayfa; sınır nedeniyle ilk ${pages.length} sayfa eklendi.`;
+            }
+          } catch (failure) {
+            const msg = failure?.name === "PasswordException"
+              ? "Şifreli PDF okunamıyor."
+              : (failure.message || "PDF açılamadı.");
+            loadErrors.push(`${cleanTitle}: ${msg}`);
+          }
+        } else {
+          ocrState.pages.push({
+            uid: id(),
+            title: cleanTitle,
+            courseId: state.selectedCourse || state.courses[0]?.id || null,
+            materialId: null,
+            blob: file,
+            thumbUrl: URL.createObjectURL(file),
+            rotation: 0,
+            enhance: false,
+            text: "",
+            status: "pending",
+            error: ""
+          });
+        }
+      }
+    } finally {
+      setOcrProgress(0, "", false);
+      $("#ocrAddFileBtn").disabled = ocrState.running;
+    }
+
+    if (loadErrors.length || truncatedNote) {
+      $("#ocrError").textContent = [...loadErrors, truncatedNote].filter(Boolean).join(" · ");
+    } else {
+      $("#ocrError").textContent = "";
+    }
+    if (!$("#ocrTitle").value.trim()) $("#ocrTitle").value = defaultOcrTitle();
+    if (ocrState.pages.length > firstNewIndex) ocrState.activeIndex = firstNewIndex;
+    renderOcrPageStrip();
+    await renderActiveOcrCanvas();
+  }
     if (!$("#ocrTitle").value.trim()) $("#ocrTitle").value = defaultOcrTitle();
     ocrState.activeIndex = ocrState.pages.length - 1;
     renderOcrPageStrip();
