@@ -47,7 +47,7 @@
     ["26G-4-27", "Rehberlik ve Özel Eğitim", 4, "İkinci Öğretim"], ["26G-4-28", "İslam Medeniyeti Tarihi", 4, "İkinci Öğretim"]
   ].map(([code, title, year, teachingType]) => ({ id: `course-${code.toLowerCase()}`, course_code: code, title, year, academic_year: "2026–2027", semester: "Güz", teaching_type: teachingType }));
 
-  const state = { courses: [], materials: [], selectedCourse: null, selectedYear: "all", typeFilter: "all", search: "", view: "home", selectedIds: new Set(), db: null, session: readSession(), authMode: "login", profile: readProfile() };
+  const state = { courses: [], materials: [], selectedCourse: null, selectedYear: "all", typeFilter: "all", search: "", view: "home", selectedIds: new Set(), db: null, session: readSession(), profile: readProfile() };
 
   function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } }
   function readProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null") || { name: "Öğrenci" }; } catch { return { name: "Öğrenci" }; } }
@@ -104,13 +104,13 @@
   }
 
   async function authFetch(path, options = {}) {
-    if (!state.session?.access_token) throw new Error("Paylaşılan havuza erişmek için giriş yapın.");
+    if (!state.session?.access_token) throw new Error("Paylaşılan havuza erişmek için adını ve soyadını yaz.");
     if (state.session.expires_at && Date.now() > state.session.expires_at - 30000) await refreshSession();
     const headers = new Headers(options.headers || {});
     headers.set("apikey", supabaseKey);
     headers.set("Authorization", `Bearer ${state.session.access_token}`);
     const response = await fetch(`${supabaseUrl}${path}`, { ...options, headers });
-    if (response.status === 401) { saveSession(null); throw new Error("Oturumunuz sona erdi. Yeniden giriş yapın."); }
+    if (response.status === 401) { saveSession(null); throw new Error("Oturumunuz sona erdi. Adını yazıp yeniden gir."); }
     const raw = await response.text();
     let data = null;
     if (raw) { try { data = JSON.parse(raw); } catch { data = raw; } }
@@ -140,11 +140,13 @@
   }
 
   function updateIdentity() {
-    const name = cloudMode ? state.session?.user?.user_metadata?.display_name || state.session?.user?.email?.split("@")[0] || "Öğrenci" : state.profile.name;
+    const name = cloudMode
+      ? (state.session ? (state.session.user?.user_metadata?.display_name || state.session.user?.email?.split("@")[0] || state.profile.name || "Öğrenci") : "Öğrenci")
+      : state.profile.name;
     $("#welcomeName").textContent = name;
     $("#sidebarName").textContent = name;
     $("#sidebarAvatar").textContent = initials(name);
-    $("#sidebarStatus").textContent = cloudMode ? (state.session ? "Paylaşılan havuz" : "Giriş gerekli") : "Yerel demo";
+    $("#sidebarStatus").textContent = cloudMode ? (state.session ? "Paylaşılan havuz" : "Ad soyad gerekli") : "Yerel demo";
   }
 
   function getCoursesForYear(year) { return state.courses.filter((course) => year === "all" || String(course.year) === String(year)); }
@@ -265,7 +267,14 @@
   function openDialog(selector) { const dialog = $(selector); if (dialog && !dialog.open) dialog.showModal(); }
   function closeDialogs() { $$('dialog[open]').forEach((dialog) => dialog.close()); }
 
+  function openAuthDialog() {
+    $("#authName").value = state.profile.name && state.profile.name !== "Öğrenci" ? state.profile.name : "";
+    $("#authError").textContent = "";
+    openDialog("#authDialog");
+  }
+
   function openUploadDialog() {
+    if (cloudMode && !state.session) { openAuthDialog(); return; }
     if (!state.courses.length) { showToast("Önce ders kataloğu oluşturulmalı.", "error"); if (cloudMode) openInfo("Ders kataloğu", "Paylaşılan modda ders listesi, Supabase projesindeki courses tablosundan gelir. Yönetici, gerçek müfredatı SQL dosyasındaki örnek kayıtlarla değiştirerek eklemeli."); else openCourseDialog(); return; }
     $("#uploadForm").reset(); $("#fileSelection").textContent = "Henüz dosya seçilmedi"; $("#uploadError").textContent = ""; populateCourseOptions(); openDialog("#uploadDialog");
   }
@@ -472,33 +481,36 @@
 
   async function handleAuth(event) {
     event.preventDefault();
-    const button = $("#authSubmit"); const error = $("#authError"); error.textContent = ""; button.disabled = true; button.textContent = "Bekleyin…";
-    const email = $("#authEmail").value.trim(); const password = $("#authPassword").value; const isSignup = state.authMode === "signup";
+    const button = $("#authSubmit");
+    const error = $("#authError");
+    error.textContent = "";
+    const fullName = $("#authName").value.trim().slice(0, 80);
+    if (fullName.length < 3) {
+      error.textContent = "Lütfen adını ve soyadını yaz.";
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "Giriliyor…";
     try {
-      const endpoint = isSignup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
-      const body = isSignup ? { email, password, data: { display_name: $("#authName").value.trim() || email.split("@")[0] } } : { email, password };
-      const response = await fetch(`${supabaseUrl}${endpoint}`, { method: "POST", headers: { apikey: supabaseKey, "content-type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+        method: "POST",
+        headers: { apikey: supabaseKey, "content-type": "application/json" },
+        body: JSON.stringify({ data: { display_name: fullName } })
+      });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.msg || data.message || data.error_description || "Giriş başarısız oldu.");
-      if (!data.access_token) { error.textContent = "Hesap oluşturuldu. E-postanı doğrulayıp giriş yap."; setAuthMode("login"); return; }
+      if (!response.ok) throw new Error(data.msg || data.message || data.error_description || "Giriş yapılamadı.");
+      if (!data.access_token) throw new Error("Oturum açılamadı. Supabase Anonymous sign-ins ayarını kontrol et.");
+      saveProfile({ name: fullName });
       saveSession({ ...data, expires_at: Date.now() + (Number(data.expires_in || 3600) * 1000) });
-      closeDialogs(); await reloadData(); showToast(isSignup ? "Hesabın açıldı. Hoş geldin!" : "Giriş yapıldı.");
-    } catch (failure) { error.textContent = failure.message || "İşlem tamamlanamadı."; }
-    finally { button.disabled = false; button.textContent = state.authMode === "signup" ? "Hesap oluştur →" : "Giriş yap →"; }
-  }
-
-  function setAuthMode(mode) {
-    state.authMode = mode;
-    const signup = mode === "signup";
-    $("#authEyebrow").textContent = signup ? "YENİ HESAP" : "HESAP";
-    $("#authTitle").textContent = signup ? "Hesap oluştur" : "Giriş yap";
-    $("#authIntro").textContent = signup ? "Hesabını aç ve paylaşılan ders havuzuna katıl." : "Bulut havuzuna erişmek için hesabınla giriş yap.";
-    $("#signupNameRow").classList.toggle("hidden", !signup);
-    $("#authName").required = signup;
-    $("#authPassword").autocomplete = signup ? "new-password" : "current-password";
-    $("#authSubmit").textContent = signup ? "Hesap oluştur →" : "Giriş yap →";
-    $("#authModeToggle").textContent = signup ? "Zaten hesabım var" : "Hesap oluştur";
-    $("#authError").textContent = "";
+      closeDialogs();
+      await reloadData();
+      showToast(`Hoş geldin, ${fullName}!`);
+    } catch (failure) {
+      error.textContent = failure.message || "İşlem tamamlanamadı.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Havuza gir →";
+    }
   }
 
   function openCourseDialog() {
@@ -528,13 +540,50 @@
 
   function profileAction() {
     if (cloudMode) {
-      if (!state.session) { setAuthMode("login"); openDialog("#authDialog"); return; }
-      $("#infoTitle").textContent = "Hesabın";
+      if (!state.session) { openAuthDialog(); return; }
+      const currentName = state.session.user?.user_metadata?.display_name || state.session.user?.email?.split("@")[0] || state.profile.name || "Öğrenci";
+      $("#infoTitle").textContent = "Adın ve oturumun";
       const content = $("#infoCopy"); content.innerHTML = "";
-      const p = document.createElement("p"); p.textContent = `${state.session.user?.email || ""} hesabıyla paylaşılan havuza bağlısın.`;
-      const button = document.createElement("button"); button.className = "button button-outline"; button.textContent = "Çıkış yap";
-      button.addEventListener("click", async () => { try { await fetch(`${supabaseUrl}/auth/v1/logout`, { method: "POST", headers: { apikey: supabaseKey, Authorization: `Bearer ${state.session.access_token}` } }); } catch {} saveSession(null); closeDialogs(); await reloadData(); showToast("Çıkış yapıldı."); });
-      content.append(p, button); openDialog("#infoDialog"); return;
+      const p = document.createElement("p");
+      p.textContent = `${currentName} adıyla paylaşılan havuza bağlısın.`;
+      const note = document.createElement("p");
+      note.style.cssText = "font-size:0.86rem;opacity:0.75;margin-top:8px;";
+      note.textContent = "Çıkış yaparsan bu cihazdaki oturum sıfırlanır; yeniden girdiğinde daha önce yüklediğin notları silme yetkin kalmaz (notlar havuzda durmaya devam eder).";
+      const actions = document.createElement("div");
+      actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;";
+      const renameButton = document.createElement("button");
+      renameButton.className = "button button-outline";
+      renameButton.textContent = "Adı değiştir";
+      renameButton.addEventListener("click", async () => {
+        const nextName = prompt("Yeni ad soyad:", currentName);
+        if (!nextName?.trim()) return;
+        const cleanName = nextName.trim().slice(0, 80);
+        if (cleanName.length < 3) { showToast("Lütfen adını ve soyadını yaz.", "error"); return; }
+        try {
+          const updated = await authFetch("/auth/v1/user", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ data: { display_name: cleanName } })
+          });
+          const nextUser = updated?.id ? updated : (updated?.user || { ...state.session.user, user_metadata: { ...(state.session.user?.user_metadata || {}), display_name: cleanName } });
+          saveSession({ ...state.session, user: nextUser });
+          saveProfile({ name: cleanName });
+          closeDialogs(); render(); showToast("Görünen ad güncellendi.");
+        } catch (failure) {
+          showToast(failure.message || "Ad güncellenemedi.", "error");
+        }
+      });
+      const logoutButton = document.createElement("button");
+      logoutButton.className = "button button-outline";
+      logoutButton.textContent = "Çıkış yap";
+      logoutButton.addEventListener("click", async () => {
+        try { await fetch(`${supabaseUrl}/auth/v1/logout`, { method: "POST", headers: { apikey: supabaseKey, Authorization: `Bearer ${state.session.access_token}` } }); } catch {}
+        saveSession(null); closeDialogs(); await reloadData(); showToast("Çıkış yapıldı.");
+      });
+      actions.append(renameButton, logoutButton);
+      content.append(p, note, actions);
+      openDialog("#infoDialog");
+      return;
     }
     const name = prompt("Uygulamada görünecek adın:", state.profile.name || "Öğrenci");
     if (name?.trim()) { saveProfile({ name: name.trim().slice(0, 80) }); render(); showToast("Görünen ad güncellendi."); }
@@ -569,7 +618,6 @@
     $("#uploadForm").addEventListener("submit", handleUpload);
     $("#courseForm").addEventListener("submit", handleAddCourse);
     $("#authForm").addEventListener("submit", handleAuth);
-    $("#authModeToggle").addEventListener("click", () => setAuthMode(state.authMode === "login" ? "signup" : "login"));
     $("#globalSearch").addEventListener("input", (event) => { state.search = event.target.value.trim(); if (state.view === "courses") renderAllCourses(); if (state.view === "detail") renderSelectedCourse(); });
     $("#mergeButton").addEventListener("click", mergeSelected);
     $("#materialList").addEventListener("change", (event) => {
@@ -588,12 +636,12 @@
 
   async function init() {
     try { state.db = await openLocalDB(); } catch (failure) { setModeNotice(`Tarayıcıda yerel dosya depolaması açılamadı: ${failure.message}`); }
-    if (cloudMode) setModeNotice("Paylaşılan bulut modu etkin. Ders notlarına erişmek için hesabınla giriş yap.");
+    if (cloudMode) setModeNotice("Paylaşılan bulut modu etkin. Başlamak için adını ve soyadını yaz.");
     else setModeNotice("Yerel demo: ders ve dosyalar yalnızca bu tarayıcıda saklanır, diğer öğrencilere görünmez. Supabase bağlantısı README’de.");
-    bindEvents(); setAuthMode("login");
+    bindEvents();
     if (!state.db && !cloudMode) { state.courses = localReadCourses(); state.materials = []; render(); return; }
     try { await reloadData(); } catch (failure) { setModeNotice(`Veri yüklenemedi: ${failure.message}`); render(); }
-    if (cloudMode && !state.session) setTimeout(() => openDialog("#authDialog"), 250);
+    if (cloudMode && !state.session) setTimeout(() => openAuthDialog(), 250);
   }
 
   init();
