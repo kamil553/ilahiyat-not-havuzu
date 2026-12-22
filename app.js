@@ -861,7 +861,7 @@
     if (!state.session?.access_token) throw new Error("Önce adını ve soyadını yazıp giriş yapmalısın.");
     if (state.session.expires_at && Date.now() > state.session.expires_at - 30000) await refreshSession();
     const { base64, mimeType } = await canvasToJpegPayload(page, 1850);
-    const response = await fetch(`${supabaseUrl}/functions/v1/ocr-note`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/smart-task, {
       method: "POST",
       signal,
       headers: {
