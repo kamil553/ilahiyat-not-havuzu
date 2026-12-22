@@ -298,7 +298,13 @@
     return mime === "application/pdf" || mime === "image/png" || mime === "image/jpeg" || /application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/.test(mime) || /\.(pdf|png|jpe?g|docx)$/.test(name);
   }
 
-function isPdfMaterial(material) {
+  function isImageMaterial(material) {
+    const mime = (material.mime_type || material.file?.type || "").toLowerCase();
+    const name = (material.original_name || material.file_name || "").toLowerCase();
+    return mime === "image/png" || mime === "image/jpeg" || mime === "image/webp" || /\.(png|jpe?g|webp)$/.test(name);
+  }
+
+  function isPdfMaterial(material) {
     const mime = (material.mime_type || material.file?.type || "").toLowerCase();
     const name = (material.original_name || material.file_name || "").toLowerCase();
     return mime === "application/pdf" || /\.pdf$/i.test(name);
@@ -308,7 +314,7 @@ function isPdfMaterial(material) {
     return isImageMaterial(material) || isPdfMaterial(material);
   }
 
- function updateMergeButton() {
+  function updateMergeButton() {
     const count = state.selectedIds.size;
     $("#selectedCount").textContent = count;
     $("#mergeButton").disabled = count < 1;
@@ -446,7 +452,8 @@ function isPdfMaterial(material) {
     }
     return window.__PDF_LIB__.PDFDocument;
   }
-async function ensurePdfJs() {
+
+  async function ensurePdfJs() {
     if (!window.__PDF_JS__) {
       const pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.269/build/pdf.min.mjs");
       pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -507,11 +514,15 @@ async function ensurePdfJs() {
         });
       }
       return { pages, totalPages, truncated: totalPages > limit };
+    } catch (failure) {
+      pages.forEach((p) => { if (p.thumbUrl) { try { URL.revokeObjectURL(p.thumbUrl); } catch { /* yoksay */ } } });
+      throw failure;
     } finally {
       pdf.cleanup?.();
       await pdf.destroy?.();
     }
   }
+
   async function docxToPdfBytes(file) {
     await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas-next/1.8.0/html2canvas.min.js", () => typeof window.html2canvas === "function");
     const PDFDocument = await ensurePdfLib();
@@ -1039,7 +1050,7 @@ async function ensurePdfJs() {
     $$("[data-ocr-mobile-pane]").forEach((btn) => btn.classList.toggle("active", btn.dataset.ocrMobilePane === pane));
   }
 
- async function openOcrForSelection() {
+  async function openOcrForSelection() {
     clearOcrPages();
     $("#ocrText").value = "";
     $("#ocrError").textContent = "";
@@ -1200,11 +1211,6 @@ async function ensurePdfJs() {
     }
     if (!$("#ocrTitle").value.trim()) $("#ocrTitle").value = defaultOcrTitle();
     if (ocrState.pages.length > firstNewIndex) ocrState.activeIndex = firstNewIndex;
-    renderOcrPageStrip();
-    await renderActiveOcrCanvas();
-  }
-    if (!$("#ocrTitle").value.trim()) $("#ocrTitle").value = defaultOcrTitle();
-    ocrState.activeIndex = ocrState.pages.length - 1;
     renderOcrPageStrip();
     await renderActiveOcrCanvas();
   }
